@@ -11,6 +11,8 @@ const SYN = [
  [/\bc\.?\s?g\.?\b/g,' charcoal grey '],[/\bc6\b|\b6g\b/g,' charcoal grey '],[/charcoal\s*gray/g,'charcoal grey'],[/\bm\.?\s?grey\b|\bm\.?\s?gray\b/g,'metallic grey'],
  [/black beauty/g,'black beauty'],[/\bbb\b/g,'black beauty'],[/\bw\.?\s?m\.?\b/g,'white marble'],[/\bc\.?\s?b\.?\b/g,'caramel brown'],
  [/only cover|cover only/g,'only cover cover plate'],[/only grid|grid only/g,'only grid grid frame'],
+ [/\bgraid\b|\bgride\b/g,'grid'],[/\bfram\b|\bframs\b/g,'frame'],
+ [/vivid shades?|vibrant shades?/g,'only cover cover plate vivid shade'],
  [/plate\s*\+\s*grid|plate grid|plate and grid/g,'plate grid cover plate grid'],
  [/\bdummy\b/g,'blanking plate'],[/2\s?way/g,'two way'],[/1\s?way/g,'one way'],[/5\s?step/g,'5 step fan regulator'],
  [/\bsp\b/g,'single pole'],[/\bdp\b/g,'double pole'],[/\btp\b/g,'three pole'],[/\bfp\b/g,'four pole'],
@@ -147,7 +149,7 @@ const RANGE_PREFIX={entice:['CB911','CB912','CB913','CB914','CB915','CB916','CB9
 const TYPE_RULES=[
  ['mini mcb',/\bmini mcb\b/],['regulator',/\bregulator\b|\b\d+\s*step fan\b/],['dimmer',/\bdimmer\b/],
  ['bell push',/\bbell push\b/],['ding dong',/ding dong/],['motor starter',/motor starter/],
- ['blanking plate',/blanking plate|blank off|\bdummy\b/],['usb charger',/\busb\b.*charg|charg.*\busb\b/],
+ ['blanking plate',/blanking plate|blank plate|blank off|\bdummy\b/],['usb charger',/\busb\b.*charg|charg.*\busb\b/],
  ['foot light',/foot light/],['tv socket',/\btv socket\b/],['rj45',/rj\s*45|cat\s*6/],['rj11',/rj\s*11/],
  ['cable outlet',/cable outlet/],['buzzer',/\bbuzzer\b/],['phase indicator',/phase indicator/],
  ['key tag',/key tag/],['dnd',/\bdnd\b|\bmmr\b/],['plug top',/plug top/],['spike guard',/spike guard/],
@@ -169,7 +171,7 @@ const CB_TYPE={S:'switch',B:'bell push',M:'motor starter',R:'regulator',D:'dimme
  T:'data socket',L:'foot light',K:'mini mcb',H:'hospitality',F:'cover plate',G:'grid frame',
  W:'metal box',P:'plug top'};
 function prodType(p,cat,ln){
- const cb=cat.match(/^CB9\d{4}([A-Z])([A-Z])(\d{2})$/);
+ const cb=cat.match(/^CB9\d{4}([A-Z])([A-Z])(\d{2,})/);
  if(cb){
   let t=CB_TYPE[cb[1]]||null;
   if(cb[1]==='A'){ // accessory subtype variant/name mathi
@@ -196,7 +198,7 @@ function prodType(p,cat,ln){
 // Encurve G=Grey. "grey" lakhyu hoy to grey-family, "white" to W, "black" to B j.
 const GREY_LETTER={CB91:['G'],CB92:['M'],CB93:['S'],CB95:['G']};
 function colourOk(colour,cat,info,pn){
- const cb=cat.match(/^(CB9\d)\d{3}[A-Z]([A-Z])\d{2}$/);
+ const cb=cat.match(/^(CB9\d)\d{3}[A-Z]([A-Z])\d+$/);
  if(!cb||info.isGridOnly)return true; // grid no colour nathi
  const letter=cb[2],grey=GREY_LETTER[cb[1]]||[];
  if(colour==='grey'||colour==='gray')return grey.includes(letter)||/grey|gray/.test(pn);
@@ -235,13 +237,19 @@ function matchLine(text,products){
  const colour=COLOURS.find(c=>ln.includes(c));
  const size=(ln.match(/(\d+)\s*module/)||[])[1]?+(ln.match(/(\d+)\s*module/))[1]:null;
  const rating=(ln.match(/(\d+)\s*a\b/)||[])[1];
- const onlyCover=ln.includes('only cover'),onlyGrid=ln.includes('only grid');
- const plateGrid=!onlyCover&&!onlyGrid&&ln.includes('plate grid');
+ let ltype=lineType(ln);
+ // Grid Frame (cover/plate vagar) = fakt grid j; Vivid Shade plate = fakt cover j.
+ // "plate" ekli lakhi hoy to pan cover plate j, Metal Box/Grid khotu nai.
+ if(/grid frame/.test(ln)&&!/cover|plate/.test(ln))ltype='grid frame';
+ else if(/\bvivid shade\b/.test(ln))ltype='cover plate';
+ else if(!ltype&&/\bplate\b/.test(ln))ltype='cover plate';
+ const onlyCover=ln.includes('only cover')||ln.includes('without grid');
+ const onlyGrid=ln.includes('only grid')||ltype==='grid frame';
+ const plateGrid=!onlyCover&&!onlyGrid&&(ln.includes('plate grid')||(/plate/.test(ln)&&/grid/.test(ln)));
  const range=['entice','englaze','engem','encurve'].find(r=>ln.includes(r));
- const ltype=lineType(ln);
  const scored=products.map(p=>{
   const info=prodInfo(p);
-  const pn=norm((p.range_name||'')+' '+p.name),pt=new Set(toks((p.range_name||'')+' '+p.name));
+  const pn=norm((p.range_name||'')+' '+displayProductName(p)+' '+p.name),pt=new Set(toks((p.range_name||'')+' '+displayProductName(p)+' '+p.name));
   // --- Hard filter: khotu CONFIRM ma pan nai ---
   // Product type strict: Regulator ma Switch/Bell/Motor nai, badha type mate ej.
   // "bell" lakhyu hoy to bell push + ding dong banne chale; "starter" ma motor starter pan.
@@ -253,6 +261,10 @@ function matchLine(text,products){
     :info.type===ltype;
    if(!ok)return null;
   }
+  // Metal Box fakt box lakhyu hoy to j; plate/grid/vivid line ma khotu nai
+  if(info.type==='metal box'&&ltype!=='metal box')return null;
+  if(info.type==='grid frame'&&ltype!=='grid frame'&&!plateGrid)return null;
+  if(info.type==='cover plate'&&ltype==='grid frame')return null;
   // Colour letter strict (grey/white/black): khoto colour CONFIRM ma pan nai
   if(colour&&!colourOk(colour,info.cat,info,pn))return null;
   if(ln.includes('tripper')&&info.type==='mini mcb')return null; // Tripper MCB = DB MCB, plate mini nai
@@ -345,6 +357,7 @@ Rules:
 - One line per ordered item, quantity separate. Quantity may be first or last.
 - Carry heading range/colour into every line below it (example heading "Entice CG" then "cover plate 12M" => "Entice Charcoal Grey cover plate 12 module"). CG means Charcoal Grey. M.Grey means Metallic Grey. Black Beauty means black.
 - Keep range, colour, module size, rating (6A/16A), pole (SP/DP/TP/FP), 1way/2way, plate+grid, only cover, dummy, 5-step fan exactly as written. Do not guess a different size, colour or pole.
+- "Grid Frame" alone means only grid frame, never cover plate. "Vivid Shade" plate means only cover plate, never grid frame or metal box. Keep both exactly as written, as separate lines.
 - Ditto marks repeat the item above with the new quantity. Ignore crossed-out lines. Ignore party name, date, phone and totals.
 - Fraction writing means module size on top and quantity below: "3/3" under only cover = cover plate 3 module qty 3; "8/22" = 8 module qty 22. "1 8 2 / 15" style may be 18 module qty 15, read carefully.
 - Free quantity or extra notes (example "+20 Free") go in "note", not as an item.
