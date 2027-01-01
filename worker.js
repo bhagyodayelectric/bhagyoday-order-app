@@ -28,6 +28,27 @@ const COLOURS=['black beauty','charcoal grey','metallic grey','mountain grey','s
 // 12 = Wood without grid, 00 = White cover+grid set. Seed name ma colour
 // lakhelu nathi ane category khoti che, etle cat code j sacho colour aape che.
 const F_COLOUR={B:'black beauty',G:'charcoal grey',M:'metallic grey',E:'eco grey',D:'bottle green',U:'gold rush',I:'ice silver',R:'rustic gold',S:'firestorm orange',L:'rose gold',W:'white',C:'glacier white',A:'dark chocolate wood',F:'cinnamon wood'};
+// Seed/DB naam ma coloured Entice cover (F..11) par pan khotu "WHITE" lakhelu che,
+// cat no sacho che. Naam batavta pehla cat no mathi sacho colour muko, khoto kadho.
+// F..11 = only cover (without grid), etle "WITH GRID FRAMES" pan khotu che.
+function displayProductName(product,nameArg){
+ const cat=String((product&&product.cat_no)||product||'').toUpperCase();
+ let name=String(nameArg!==undefined?nameArg:(product&&product.name)||'');
+ const f=cat.match(/^CB91[12]\d{2}F([A-Z])11$/);
+ if(!f)return name;
+ const colour=F_COLOUR[f[1]];
+ if(!colour||colour==='white')return name;
+ const title=colour.replace(/\b\w/g,c=>c.toUpperCase());
+ name=name.replace(/^COVER PLATEs WITH GRID FRAMES/i,'COVER PLATES WITHOUT GRID FRAMES');
+ if(/\bWHITE\b/i.test(name)&&!new RegExp('\\b'+colour+'\\b','i').test(name))name=name.replace(/\bWHITE\b/gi,title);
+ else if(/\bVIBRANT SHADES\b/i.test(name))name=name.replace(/\bVIBRANT SHADES\b/gi,title);
+ else if(!new RegExp('\\b'+colour+'\\b','i').test(name))name=name+' - '+title;
+ // Naam ma ghusi gayela bija colour shabdo kadho, fakt sacho colour rese
+ for(const c of COLOURS)if(c!==colour&&!colour.includes(c))name=name.replace(new RegExp('\\b'+c+'\\b','gi'),' ');
+ name=name.replace(new RegExp('\\b('+title+')(\\s+\\1)+\\b','gi'),'$1');
+ return name.replace(/\s+-\s+(?=\d)/,' - ').replace(/\s{2,}/g,' ').replace(/\s+-\s*$/,'').trim();
+}
+function displayProduct(p){return p?{...p,name:displayProductName(p)}:p}
 const RANGE_PREFIX={entice:['CB911','CB912','CB913','CB914','CB915','CB916','CB917','CB918'],englaze:['CB921','CB922','CB923','CB924','CB925','CB926','CB927','CB928'],engem:['CB931','CB932','CB933','CB934','CB935','CB936'],encurve:['CB951','CB952','CB953','CB954','CB955']};
 // --- Product type strict: line ma je type lakhyo hoy ej product aave ---
 // Regulator line ma Switch/Bell/Motor khotu CONFIRM ma pan nai, badha type mate.
@@ -118,7 +139,7 @@ function matchLine(text,products){
  // exact cat no in line
  const cat=String(text).toUpperCase().replace(/[^A-Z0-9]/g,'');
  const exact=products.find(p=>cat.includes(String(p.cat_no).toUpperCase().replace(/[^A-Z0-9]/g,''))&&String(p.cat_no).length>=6);
- if(exact)return{status:'ready',product:exact,candidates:[exact],score:100};
+ if(exact)return{status:'ready',product:displayProduct(exact),candidates:[displayProduct(exact)],score:100};
  const colour=COLOURS.find(c=>ln.includes(c));
  const size=(ln.match(/(\d+)\s*module/)||[])[1]?+(ln.match(/(\d+)\s*module/))[1]:null;
  const rating=(ln.match(/(\d+)\s*a\b/)||[])[1];
@@ -195,13 +216,13 @@ function matchLine(text,products){
   if(range&&RANGE_PREFIX[range].some(x=>info.cat.startsWith(x)))s+=15;
   return{p,s};
  }).filter(x=>x&&x.s>0).sort((a,b)=>b.s-a.s);
- const top=scored.slice(0,5).map(x=>x.p);
+ const top=scored.slice(0,5).map(x=>displayProduct(x.p));
  if(!top.length)return{status:'confirm',product:null,candidates:[],score:0};
  const [a,b]=scored;
  // READY fakt jyare clear winner: uncho score ane bijaa karta ghano aagad,
  // athva ek j sacho product bache (badha khota filter thai gaya hoy)
  const ready=a.s>=55&&(!b||a.s-b.s>=20||scored.length===1);
- return{status:ready?'ready':'confirm',product:ready?a.p:null,candidates:top,score:a.s};
+ return{status:ready?'ready':'confirm',product:ready?displayProduct(a.p):null,candidates:top,score:a.s};
 }
 function matchLines(lines,products){
  return lines.map(l=>{const m=matchLine(l.text,products);
@@ -277,9 +298,9 @@ async function apiRequest(request,env){
  const admin=u.role==='admin';
  if(path==='/me')return J({user:u});
  if(path==='/version'){const r=await db.prepare("SELECT v FROM settings WHERE k='data_version'").first();const pr=await db.prepare("SELECT v FROM settings WHERE k='photo_paused_until'").first();const until=+pr?.v||0;return J({data_version:r?.v||'1',photo_available:!!env.GEMINI_API_KEY&&until<=Date.now(),photo_paused_until:until>Date.now()?until:0})}
- if(path==='/products'){const q='%'+(new URL(request.url).searchParams.get('q')||'')+'%';const r=await db.prepare('SELECT * FROM products WHERE name LIKE ? OR cat_no LIKE ? ORDER BY name LIMIT 80').bind(q,q).all();return J({products:r.results})}
+ if(path==='/products'){const q=(new URL(request.url).searchParams.get('q')||'').toLowerCase().split(/\s+/).filter(Boolean);const r=await db.prepare('SELECT * FROM products ORDER BY name').all();const products=r.results.map(displayProduct).filter(p=>q.every(t=>(p.name+' '+p.cat_no).toLowerCase().includes(t))).slice(0,80);return J({products})}
  if(path==='/orders'&&m==='GET'){const sql=admin?'SELECT * FROM orders ORDER BY id DESC LIMIT 500':'SELECT * FROM orders WHERE created_by=? ORDER BY id DESC LIMIT 500';const r=admin?await db.prepare(sql).all():await db.prepare(sql).bind(u.id).all();return J({orders:r.results})}
- if(path==='/orders'&&m==='POST'){const items=body.items||[];const total=items.reduce((s,i)=>s+(+i.amount||0),0);const r=await db.prepare('INSERT INTO orders(party,created_by,created_by_name,total,note) VALUES(?,?,?,?,?)').bind(body.party,u.id,u.name,total,body.note||'').run();const oid=r.meta.last_row_id;for(const i of items){await db.prepare('INSERT INTO order_items(order_id,cat_no,name,qty,mrp,dis,amount) VALUES(?,?,?,?,?,?,?)').bind(oid,i.cat_no,i.name,i.qty,i.mrp,i.dis,i.amount).run();await db.prepare('INSERT INTO party_rates VALUES(?,?,?,?) ON CONFLICT(party,cat_no) DO UPDATE SET mrp=excluded.mrp,dis=excluded.dis').bind(body.party,i.cat_no,i.mrp,i.dis).run()}return J({id:oid,total})}
+ if(path==='/orders'&&m==='POST'){const items=body.items||[];const total=items.reduce((s,i)=>s+(+i.amount||0),0);const r=await db.prepare('INSERT INTO orders(party,created_by,created_by_name,total,note) VALUES(?,?,?,?,?)').bind(body.party,u.id,u.name,total,body.note||'').run();const oid=r.meta.last_row_id;for(const i of items){await db.prepare('INSERT INTO order_items(order_id,cat_no,name,qty,mrp,dis,amount) VALUES(?,?,?,?,?,?,?)').bind(oid,i.cat_no,displayProductName(i.cat_no,i.name),i.qty,i.mrp,i.dis,i.amount).run();await db.prepare('INSERT INTO party_rates VALUES(?,?,?,?) ON CONFLICT(party,cat_no) DO UPDATE SET mrp=excluded.mrp,dis=excluded.dis').bind(body.party,i.cat_no,i.mrp,i.dis).run()}return J({id:oid,total})}
  if(path==='/party-rates'){const r=await db.prepare('SELECT * FROM party_rates WHERE party=?').bind(new URL(request.url).searchParams.get('party')||'').all();return J({rates:r.results})}
  if(path==='/performance'){const r=await db.prepare('SELECT u.id,u.name,u.role,u.monthly_target,COALESCE(SUM(o.total),0) done FROM users u LEFT JOIN orders o ON o.created_by=u.id WHERE u.active=1 GROUP BY u.id').all();return J({staff:admin?r.results:r.results.filter(x=>x.id===u.id)})}
  if(path==='/photo-lines'&&m==='POST'){
@@ -306,7 +327,7 @@ async function apiRequest(request,env){
  if(path==='/users'&&m==='POST'){const salt=uid();await db.prepare('INSERT INTO users(login_id,name,role,pass_hash,salt,monthly_target) VALUES(?,?,?,?,?,?)').bind(String(body.login_id).trim().toLowerCase(),body.name,body.role==='admin'?'admin':'staff',await hash(String(body.password),salt),salt,+body.monthly_target||0).run();await bump(db);return J({ok:true})}
  if(path==='/users/update'&&m==='POST'){if(body.active!==undefined){await db.prepare('UPDATE users SET active=? WHERE id=?').bind(body.active?1:0,body.id).run();if(!body.active)await db.prepare('DELETE FROM sessions WHERE user_id=?').bind(body.id).run()}if(body.monthly_target!==undefined)await db.prepare('UPDATE users SET monthly_target=? WHERE id=?').bind(+body.monthly_target,body.id).run();if(body.password){const s=uid();await db.prepare('UPDATE users SET pass_hash=?,salt=? WHERE id=?').bind(await hash(String(body.password),s),s,body.id).run()}await bump(db);return J({ok:true})}
  if(path==='/target/divide'&&m==='POST'){const r=await db.prepare("SELECT id FROM users WHERE role='staff' AND active=1").all();const each=r.results.length?(+body.team_target||0)/r.results.length:0;for(const x of r.results)await db.prepare('UPDATE users SET monthly_target=? WHERE id=?').bind(each,x.id).run();await bump(db);return J({ok:true,each,count:r.results.length})}
- if(path==='/products/import'&&m==='POST'){let n=0;for(const p of body.products||[]){if(!p.cat_no||!p.name)continue;await db.prepare('INSERT INTO products VALUES(?,?,?,?) ON CONFLICT(cat_no) DO UPDATE SET name=excluded.name,mrp=excluded.mrp').bind(p.cat_no,p.name,+p.mrp||0,p.range_name||'').run();n++}await bump(db);return J({ok:true,imported:n})}
+ if(path==='/products/import'&&m==='POST'){let n=0;for(const p of body.products||[]){if(!p.cat_no||!p.name)continue;await db.prepare('INSERT INTO products VALUES(?,?,?,?) ON CONFLICT(cat_no) DO UPDATE SET name=excluded.name,mrp=excluded.mrp').bind(p.cat_no,displayProductName(p.cat_no,p.name),+p.mrp||0,p.range_name||'').run();n++}await bump(db);return J({ok:true,imported:n})}
  if(path==='/security-update'&&m==='POST'){await bump(db);return J({ok:true})}
  return J({error:'Not found'},404);
  }catch(e){return J({error:'Server error'},500)}
