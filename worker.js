@@ -11,7 +11,7 @@ const SYN = [
  [/\bc\.?\s?g\.?\b/g,' charcoal grey '],[/\bc6\b|\b6g\b/g,' charcoal grey '],[/charcoal\s*gray/g,'charcoal grey'],[/\bm\.?\s?grey\b|\bm\.?\s?gray\b/g,'metallic grey'],
  [/black beauty/g,'black beauty'],[/\bbb\b/g,'black beauty'],[/\bw\.?\s?m\.?\b/g,'white marble'],[/\bc\.?\s?b\.?\b/g,'caramel brown'],
  [/only cover|cover only/g,'only cover cover plate'],[/only grid|grid only/g,'only grid grid frame'],
- [/\bgraid\b|\bgride\b/g,'grid'],[/\bfram\b|\bframs\b/g,'frame'],
+ [/\bgraid\b|\bgride\b|\bgird\b/g,'grid'],[/\bfram\b|\bframs\b|\bfraem\b/g,'frame'],
  [/vivid shades?|vibrant shades?/g,'only cover cover plate vivid shade'],
  [/plate\s*\+\s*grid|plate grid|plate and grid/g,'plate grid cover plate grid'],
  [/\bdummy\b/g,'blanking plate'],[/2\s?way/g,'two way'],[/1\s?way/g,'one way'],[/5\s?step/g,'5 step fan regulator'],
@@ -239,13 +239,16 @@ function matchLine(text,products){
  const rating=(ln.match(/(\d+)\s*a\b/)||[])[1];
  let ltype=lineType(ln);
  // Grid Frame (cover/plate vagar) = fakt grid j; Vivid Shade plate = fakt cover j.
- // "plate" ekli lakhi hoy to pan cover plate j, Metal Box/Grid khotu nai.
- if(/grid frame/.test(ln)&&!/cover|plate/.test(ln))ltype='grid frame';
+ // Photo vanchva ma "Grid Frame" tunku thai ne fakt "Grid"/"Frame" aave to pan
+ // grid j che, Cover Plate khotu nai. "plate" ekli hoy to cover plate j.
+ const plateGridText=/plate grid|plate with grid|cover plate grid/.test(ln);
+ if(plateGridText&&!ln.includes('only cover')&&!ln.includes('only grid'))ltype='cover plate';
+ else if(/\b(grid|frame)\b/.test(ln)&&!/cover|plate/.test(ln))ltype='grid frame';
  else if(/\bvivid shade\b/.test(ln))ltype='cover plate';
  else if(!ltype&&/\bplate\b/.test(ln))ltype='cover plate';
  const onlyCover=ln.includes('only cover')||ln.includes('without grid');
  const onlyGrid=ln.includes('only grid')||ltype==='grid frame';
- const plateGrid=!onlyCover&&!onlyGrid&&(ln.includes('plate grid')||(/plate/.test(ln)&&/grid/.test(ln)));
+ const plateGrid=!onlyCover&&!onlyGrid&&plateGridText;
  const range=['entice','englaze','engem','encurve'].find(r=>ln.includes(r));
  const scored=products.map(p=>{
   const info=prodInfo(p);
@@ -357,7 +360,7 @@ Rules:
 - One line per ordered item, quantity separate. Quantity may be first or last.
 - Carry heading range/colour into every line below it (example heading "Entice CG" then "cover plate 12M" => "Entice Charcoal Grey cover plate 12 module"). CG means Charcoal Grey. M.Grey means Metallic Grey. Black Beauty means black.
 - Keep range, colour, module size, rating (6A/16A), pole (SP/DP/TP/FP), 1way/2way, plate+grid, only cover, dummy, 5-step fan exactly as written. Do not guess a different size, colour or pole.
-- "Grid Frame" alone means only grid frame, never cover plate. "Vivid Shade" plate means only cover plate, never grid frame or metal box. Keep both exactly as written, as separate lines.
+- "Grid Frame" alone means only grid frame, never cover plate. Misspellings like "Graid fram", "Grid fram" or just "Grid"/"Frame" also mean grid frame: write "grid frame" in that line, never change it to plate or cover plate, and never copy the next line's item into it. "Vivid Shade" plate means only cover plate, never grid frame or metal box. Keep both exactly as written, as separate lines. Numbered lines are separate items even when size and quantity are the same.
 - Ditto marks repeat the item above with the new quantity. Ignore crossed-out lines. Ignore party name, date, phone and totals.
 - Fraction writing means module size on top and quantity below: "3/3" under only cover = cover plate 3 module qty 3; "8/22" = 8 module qty 22. "1 8 2 / 15" style may be 18 module qty 15, read carefully.
 - Free quantity or extra notes (example "+20 Free") go in "note", not as an item.
