@@ -8,12 +8,12 @@ const ICON_B64="/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwI
 // sure na hoy to CONFIRM (staff Pick kare). Khotu product auto-add kyarey nai,
 // ane khotu CONFIRM ma pan na batave (Glass/Wood/Marble, khoto colour/size/range).
 const SYN = [
- [/\bc\.?\s?g\.?\b/g,' charcoal grey '],[/\bc6\b|\b6g\b/g,' charcoal grey '],[/charcoal\s*gray/g,'charcoal grey'],[/m\.?\s?grey|m\.?\s?gray/g,'metallic grey'],
+ [/\bc\.?\s?g\.?\b/g,' charcoal grey '],[/\bc6\b|\b6g\b/g,' charcoal grey '],[/charcoal\s*gray/g,'charcoal grey'],[/\bm\.?\s?grey\b|\bm\.?\s?gray\b/g,'metallic grey'],
  [/black beauty/g,'black beauty'],[/\bbb\b/g,'black beauty'],[/\bw\.?\s?m\.?\b/g,'white marble'],[/\bc\.?\s?b\.?\b/g,'caramel brown'],
  [/only cover|cover only/g,'only cover cover plate'],[/only grid|grid only/g,'only grid grid frame'],
  [/plate\s*\+\s*grid|plate grid|plate and grid/g,'plate grid cover plate grid'],
  [/\bdummy\b/g,'blanking plate'],[/2\s?way/g,'two way'],[/1\s?way/g,'one way'],[/5\s?step/g,'5 step fan regulator'],
- [/mini mcb/g,'mcb'],[/\bsp\b/g,'single pole'],[/\bdp\b/g,'double pole'],[/\btp\b/g,'three pole'],[/\bfp\b/g,'four pole'],
+ [/\bsp\b/g,'single pole'],[/\bdp\b/g,'double pole'],[/\btp\b/g,'three pole'],[/\bfp\b/g,'four pole'],
  [/\belcb\b/g,'rccb'],[/\bm\s?mod(?:ule)?s?\b/g,' module '],[/(\d+)\s?m\b/g,'$1 module'],
 ];
 const GUJ=[[/એન્ટાઇસ|એન્ટાઈસ/g,' entice '],[/ઇંગ્લેઝ|એન્ગ્લેઝ|ઈંગ્લેઝ/g,' englaze '],[/એન્જેમ|ઇન્જેમ/g,' engem '],[/ટ્રિપર/g,' tripper '],[/ચારકોલ/g,' charcoal '],[/ગ્રે/g,' grey '],[/બ્લેક/g,' black '],[/વ્હાઇટ|વ્હાઈટ/g,' white '],[/બ્રાઉન/g,' brown '],[/ગોલ્ડ/g,' gold '],[/સિલ્વર/g,' silver '],[/માર્બલ/g,' marble '],[/સ્વીચ/g,' switch '],[/સોકેટ/g,' socket '],[/કવર/g,' cover '],[/પ્લેટ/g,' plate '],[/ગ્રીડ/g,' grid '],[/ડમી/g,' dummy '],[/રેગ્યુલેટર/g,' regulator '],[/ફેન/g,' fan '],[/બેલ/g,' bell '],[/મોડ્યુલ/g,' module '],[/પોલ/g,' pole ']];
@@ -29,17 +29,84 @@ const COLOURS=['black beauty','charcoal grey','metallic grey','mountain grey','s
 // lakhelu nathi ane category khoti che, etle cat code j sacho colour aape che.
 const F_COLOUR={B:'black beauty',G:'charcoal grey',M:'metallic grey',E:'eco grey',D:'bottle green',U:'gold rush',I:'ice silver',R:'rustic gold',S:'firestorm orange',L:'rose gold',W:'white',C:'glacier white',A:'dark chocolate wood',F:'cinnamon wood'};
 const RANGE_PREFIX={entice:['CB911','CB912','CB913','CB914','CB915','CB916','CB917','CB918'],englaze:['CB921','CB922','CB923','CB924','CB925','CB926','CB927','CB928'],engem:['CB931','CB932','CB933','CB934','CB935','CB936'],encurve:['CB951','CB952','CB953','CB954','CB955']};
+// --- Product type strict: line ma je type lakhyo hoy ej product aave ---
+// Regulator line ma Switch/Bell/Motor khotu CONFIRM ma pan nai, badha type mate.
+const TYPE_RULES=[
+ ['mini mcb',/\bmini mcb\b/],['regulator',/\bregulator\b|\b\d+\s*step fan\b/],['dimmer',/\bdimmer\b/],
+ ['bell push',/\bbell push\b/],['ding dong',/ding dong/],['motor starter',/motor starter/],
+ ['blanking plate',/blanking plate|blank off|\bdummy\b/],['usb charger',/\busb\b.*charg|charg.*\busb\b/],
+ ['foot light',/foot light/],['tv socket',/\btv socket\b/],['rj45',/rj\s*45|cat\s*6/],['rj11',/rj\s*11/],
+ ['cable outlet',/cable outlet/],['buzzer',/\bbuzzer\b/],['phase indicator',/phase indicator/],
+ ['key tag',/key tag/],['dnd',/\bdnd\b|\bmmr\b/],['plug top',/plug top/],['spike guard',/spike guard/],
+ ['lamp holder',/lamp holder|ceiling rose/],['metal box',/metal box|gi box/],
+ ['cover plate',/only cover|cover plate/],['grid frame',/only grid|grid frame/],
+ ['mccb',/\bmccb\b/],['acb',/\bacb\b|air circuit/],['rcbo',/\brcbo\b/],['rccb',/\brccb\b|\belcb\b/],
+ ['mcb',/\bmcb\b/],['isolator',/\bisolator\b/],['changeover',/changeover|\bats\b/],
+ ['distribution board',/distribution board|\bspn\b|\btpn\b|\bdb\b/],['enclosure',/\benclosure/],
+ ['capacitor',/\bcapacitor\b/],['contactor',/\bcontactor\b/],['relay',/\brelay\b/],
+ ['starter',/\bstarter\b/],['socket',/\bsocket\b|\bcombi\b/],['switch',/\bswitch\b/],
+ ['bell',/\bbell\b/],
+];
+function lineType(ln){for(const[t,r]of TYPE_RULES)if(r.test(ln))return t;return null}
+// CB9 cat code: CB9<range><sub><module 2 digit><type letter><colour letter><variant>
+// Type letter j sacho type aape che (naam/category adhooru ke khotu hoy to pan):
+// S=Switch B=Bell Push M=Motor Starter R=Regulator D=Dimmer C=Socket T=Data(RJ/TV)
+// A=Accessory L=Foot Light K=Mini MCB H=Hospitality F=Cover G=Grid W=Metal Box P=Plug Top
+const CB_TYPE={S:'switch',B:'bell push',M:'motor starter',R:'regulator',D:'dimmer',C:'socket',
+ T:'data socket',L:'foot light',K:'mini mcb',H:'hospitality',F:'cover plate',G:'grid frame',
+ W:'metal box',P:'plug top'};
+function prodType(p,cat,ln){
+ const cb=cat.match(/^CB9\d{4}([A-Z])([A-Z])(\d{2})$/);
+ if(cb){
+  let t=CB_TYPE[cb[1]]||null;
+  if(cb[1]==='A'){ // accessory subtype variant/name mathi
+   if(/ding dong/.test(ln))t='ding dong';
+   else if(/blank off|blanking/.test(ln)||cb[3]==='00'&&/blank/.test(ln))t='blanking plate';
+   else if(/usb|charger/.test(ln)||['02','18','30'].includes(cb[3]))t='usb charger';
+   else if(/cable outlet/.test(ln))t='cable outlet';
+   else if(/buzzer/.test(ln))t='buzzer';
+   else if(/phase indicator/.test(ln))t='phase indicator';
+   else if(/spike guard/.test(ln))t='spike guard';
+   else t='accessory';
+  }
+  if(cb[1]==='T')t=cb[3]==='45'?'rj45':cb[3]==='11'?'rj11':'tv socket';
+  if(cb[1]==='H')t=/dnd|mmr/.test(ln)?'dnd':'key tag';
+  if(cb[1]==='L'&&/lamp holder|ceiling rose/.test(ln))t='lamp holder';
+  if(cat.startsWith('CB916')&&cb[1]==='F')t='regulator'; // touch IR fan regulator
+  return t;
+ }
+ // Non-CB: category shabdo ("switches & bell push with" jeva) kadhi ne type shodho
+ const clean=ln.replace(/switches & bell push with|fan regulators & dimmers|power sockets with|data sockets|hospitality range|standalone range/g,' ');
+ return lineType(clean);
+}
+// Colour letter range pramane: Entice G=Charcoal, Englaze M=Metallic, Engem S=Stone,
+// Encurve G=Grey. "grey" lakhyu hoy to grey-family, "white" to W, "black" to B j.
+const GREY_LETTER={CB91:['G'],CB92:['M'],CB93:['S'],CB95:['G']};
+function colourOk(colour,cat,info,pn){
+ const cb=cat.match(/^(CB9\d)\d{3}[A-Z]([A-Z])\d{2}$/);
+ if(!cb||info.isGridOnly)return true; // grid no colour nathi
+ const letter=cb[2],grey=GREY_LETTER[cb[1]]||[];
+ if(colour==='grey'||colour==='gray')return grey.includes(letter)||/grey|gray/.test(pn);
+ if(colour==='charcoal grey')return letter==='G'&&cb[1]==='CB91'||pn.includes('charcoal grey');
+ if(colour==='metallic grey')return letter==='M'&&cb[1]==='CB92'||pn.includes('metallic grey');
+ if(colour==='stone grey')return letter==='S'&&cb[1]==='CB93'||pn.includes('stone grey');
+ if(colour==='white')return letter==='W'||letter==='C';
+ if(colour==='black'||colour==='black beauty')return letter==='B';
+ return true; // bija cover colour F_COLOUR thi check thay che
+}
 function prodInfo(p){
  const cat=String(p.cat_no||'').toUpperCase(),name=String(p.name||''),ln=name.toLowerCase();
  const f=cat.match(/^CB9\d{2}(\d{2})F([A-Z])(\d{2})$/);
  const g=cat.match(/^CB9\d{2}(\d{2})GB00$/);
  const modName=(ln.match(/(\d+)\s*module/)||[])[1];
  let module=modName?+modName:null;
+ const cbMod=cat.match(/^CB9\d{2}(\d{2})[A-Z][A-Z]\d{2}$/);
+ if(cbMod&&+cbMod[1]>0)module=+cbMod[1]; // cat code mathi module (naam ma na hoy to pan)
  if(f)module=+f[1];
  if(g)module=+g[1]; // 02 = 1/2 module grid (1M ane 2M banne mate)
  const fancy=/glass plates|wood plates|wooden|marble finish|marble plates/.test(ln)||(f&&['02','07','12'].includes(f[3]));
  const fancyKind=f&&f[3]==='02'?'glass':f&&f[3]==='07'?'marble':f&&f[3]==='12'?'wood':/glass/.test(ln)?'glass':/marble/.test(ln)?'marble':fancy?'wood':null;
- return{cat,ln,f,g,module,fancy,fancyKind,
+ return{cat,ln,f,g,module,fancy,fancyKind,type:prodType(p,cat,ln),
   colour:f&&f[3]==='11'?F_COLOUR[f[2]]||null:null,
   withoutGrid:!!(f&&['11','12'].includes(f[3]))||ln.includes('without grid'),
   withGrid:!!(f&&['00','02','07'].includes(f[3]))||(!f&&(ln.includes('with grid')||ln.includes('cover plate+grid')||ln.includes('cover plate + grid'))),
@@ -58,15 +125,29 @@ function matchLine(text,products){
  const onlyCover=ln.includes('only cover'),onlyGrid=ln.includes('only grid');
  const plateGrid=!onlyCover&&!onlyGrid&&ln.includes('plate grid');
  const range=['entice','englaze','engem','encurve'].find(r=>ln.includes(r));
+ const ltype=lineType(ln);
  const scored=products.map(p=>{
   const info=prodInfo(p);
   const pn=norm((p.range_name||'')+' '+p.name),pt=new Set(toks((p.range_name||'')+' '+p.name));
   // --- Hard filter: khotu CONFIRM ma pan nai ---
+  // Product type strict: Regulator ma Switch/Bell/Motor nai, badha type mate ej.
+  // "bell" lakhyu hoy to bell push + ding dong banne chale; "starter" ma motor starter pan.
+  if(ltype){
+   const ok=ltype==='mini mcb'||ltype==='mcb'?['mcb','mini mcb'].includes(info.type)
+    :ltype==='bell'?['bell push','ding dong'].includes(info.type)
+    :ltype==='starter'?['starter','motor starter'].includes(info.type)
+    :ltype==='data socket'?['rj11','rj45','tv socket'].includes(info.type)
+    :info.type===ltype;
+   if(!ok)return null;
+  }
+  // Colour letter strict (grey/white/black): khoto colour CONFIRM ma pan nai
+  if(colour&&!colourOk(colour,info.cat,info,pn))return null;
+  if(ln.includes('tripper')&&info.type==='mini mcb')return null; // Tripper MCB = DB MCB, plate mini nai
   // Glass/Wood/Marble fakt lakhyu hoy to j
   if(info.fancy&&!(info.fancyKind&&ln.includes(info.fancyKind)))return null;
   for(const fk of ['glass','wood','marble'])if(ln.includes(fk)&&info.fancyKind!==fk)return null;
   // Range lakhi hoy to biji range nai (Entice line ma Englaze plate nai)
-  if(range&&/^CB9[1235]/.test(info.cat)&&!RANGE_PREFIX[range].some(x=>info.cat.startsWith(x)))return null;
+  if(range&&!RANGE_PREFIX[range].some(x=>info.cat.startsWith(x)))return null;
   // Only cover = cover plate without grid; grid set / only grid nai
   if(onlyCover&&(!info.isCover||info.withGrid||info.isGridOnly))return null;
   // Only grid = grid frame j; cover plate nai
@@ -87,8 +168,21 @@ function matchLine(text,products){
    if(colour==='charcoal grey'&&info.isCover&&info.f&&info.colour!=='charcoal grey')return null;
    if(colour==='metallic grey'&&info.isCover&&info.f&&info.colour!=='metallic grey')return null;
   }
+  // Rating/pole/way/step lakhyu hoy to khotu spec CONFIRM ma pan nai
+  if(rating&&/\d+\s*a\b/.test(pn)&&!new RegExp('(^| )'+rating+' ?a( |$)').test(pn))return null;
+  // CB switch/bell/motor/mini-mcb cat suffix = rating (06/10/16/25/32), naam adhooru hoy to pan
+  const cbRate=info.cat.match(/^CB9\d{4}[SBMK][A-Z](\d{2})$/);
+  if(rating&&cbRate&&+cbRate[1]!==+rating)return null;
+  for(const pole of ['single pole','double pole','three pole','four pole'])
+   if(ln.includes(pole)&&/(single|double|three|four) pole/.test(pn)&&!pn.includes(pole))return null;
+  if(ln.includes('one way')&&pn.includes('two way')&&!pn.includes('one way'))return null;
+  if(ln.includes('two way')&&pn.includes('one way')&&!pn.includes('two way'))return null;
+  const step=(ln.match(/(\d+)\s*step/)||[])[1];
+  if(step&&/\d+\s*step/.test(pn)&&!new RegExp(step+'\\s*step').test(pn))return null;
   let s=0;for(const t of lt)if(pt.has(t))s+=10;
-  if(colour&&(pn.includes(colour)||info.colour===colour))s+=25; else if(colour&&!onlyGrid)s-=30;
+  if(ltype&&info.type===ltype)s+=30; // type sacho = moto score (naam adhooru hoy to pan)
+  if(colour&&(pn.includes(colour)||info.colour===colour||colourOk(colour,info.cat,info,pn)&&/^CB9/.test(info.cat)))s+=25;
+  else if(colour&&!onlyGrid)s-=30;
   if(size&&info.module===size)s+=25;
   if(onlyCover&&info.withoutGrid)s+=25;
   if(onlyGrid&&info.isGridOnly)s+=25;
@@ -96,7 +190,7 @@ function matchLine(text,products){
   if(rating&&new RegExp('(^| )'+rating+' ?a( |$)').test(pn))s+=20; else if(rating&&/\d+\s*a\b/.test(pn))s-=25;
   for(const pole of ['single pole','double pole','three pole','four pole'])
    if(ln.includes(pole)&&!pn.includes(pole))s-=40;
-  for(const k of ['entice','englaze','engem','tripper','mcb','rccb','rcbo','isolator','cover plate','grid','socket','switch','fan regulator','blanking plate'])
+  for(const k of ['entice','englaze','engem','tripper'])
    if(ln.includes(k)&&pn.includes(k))s+=15; else if(ln.includes(k)&&['entice','englaze','engem','tripper'].includes(k)&&!range)s-=20;
   if(range&&RANGE_PREFIX[range].some(x=>info.cat.startsWith(x)))s+=15;
   return{p,s};
@@ -106,7 +200,7 @@ function matchLine(text,products){
  const [a,b]=scored;
  // READY fakt jyare clear winner: uncho score ane bijaa karta ghano aagad,
  // athva ek j sacho product bache (badha khota filter thai gaya hoy)
- const ready=scored.length===1&&a.s>=40||a.s>=55&&(!b||a.s-b.s>=20);
+ const ready=a.s>=55&&(!b||a.s-b.s>=20||scored.length===1);
  return{status:ready?'ready':'confirm',product:ready?a.p:null,candidates:top,score:a.s};
 }
 function matchLines(lines,products){
