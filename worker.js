@@ -78,13 +78,24 @@ Rules:
 - Carry heading range/colour into every line below it (example heading "Entice CG" then "cover plate 12M" => "Entice Charcoal Grey cover plate 12 module"). CG means Charcoal Grey. M.Grey means Metallic Grey. Black Beauty means black.
 - Keep range, colour, module size, rating (6A/16A), pole (SP/DP/TP/FP), 1way/2way, plate+grid, only cover, dummy, 5-step fan exactly as written. Do not guess a different size, colour or pole.
 - Ditto marks repeat the item above with the new quantity. Ignore crossed-out lines. Ignore party name, date, phone and totals.
+- Fraction writing means module size on top and quantity below: "3/3" under only cover = cover plate 3 module qty 3; "8/22" = 8 module qty 22. "1 8 2 / 15" style may be 18 module qty 15, read carefully.
 - Free quantity or extra notes (example "+20 Free") go in "note", not as an item.
 - If a word is unclear, write your best reading; do not invent items.`;
+const GEMINI_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash','gemini-2.5-flash-lite'];
 async function readPhotoWithGemini(env,image,mimeType,fetchFn=fetch){
- const model=env.GEMINI_MODEL||'gemini-2.5-flash-lite';
- const r=await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},body:JSON.stringify({contents:[{parts:[{text:GEMINI_PROMPT},{inline_data:{mime_type:mimeType,data:image}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
- const data=await r.json().catch(()=>({}));
- return{status:r.status,data,headers:r.headers};
+ // Navo free project 2.5 model na pan aape, etle pehla nava free model, error/quota aave to biju model try.
+ const models=[...new Set([env.GEMINI_MODEL,...GEMINI_MODELS].filter(Boolean))];
+ let last=null,lastQuota=null;
+ for(const model of models){
+  try{
+   const r=await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},body:JSON.stringify({contents:[{parts:[{text:GEMINI_PROMPT},{inlineData:{mimeType,data:image}}]}],generationConfig:{temperature:0,responseMimeType:'application/json',maxOutputTokens:4096}})});
+   const data=await r.json().catch(()=>({}));
+   last={status:r.status,data,headers:r.headers,model};
+   if(isQuotaError(r.status,data)){lastQuota=last;continue}
+   if(r.status>=200&&r.status<300&&parseGeminiLines(data).lines.length)return last;
+  }catch(e){last={status:0,data:{error:{message:String(e?.message||e)}},headers:null,model}}
+ }
+ return lastQuota||last||{status:0,data:{},headers:null};
 }
 
 
