@@ -31,22 +31,114 @@ const F_COLOUR={B:'black beauty',G:'charcoal grey',M:'metallic grey',E:'eco grey
 // Seed/DB naam ma coloured Entice cover (F..11) par pan khotu "WHITE" lakhelu che,
 // cat no sacho che. Naam batavta pehla cat no mathi sacho colour muko, khoto kadho.
 // F..11 = only cover (without grid), etle "WITH GRID FRAMES" pan khotu che.
+// --- Simple sacho naam: category khotu naam kadho ---
+// "Fan REGULATORS & DIMMERS" category che, product nathi: Regulator line ma
+// "Fan Regulator", Blank plate ma "Blank Plate" j batave. Badha product mate
+// category prefix kadhi, sachi vastu + module/colour/range batavo.
+const RANGE_NAME={1:'Entice',2:'Englaze',3:'Engem',5:'Encurve'};
+function catColour(cat){
+ const m=cat.match(/^CB9(\d)\d{3}([A-Z])([A-Z])(\d{2})$/);if(!m)return null;
+ const[,range,type,letter,suffix]=m;
+ if(type==='G'||type==='W')return null; // grid/box no colour nathi
+ if(type==='F'){
+  if(['02','04','07','12'].includes(suffix))return null; // glass/wood/marble finish
+  if(range==='1')return F_COLOUR[letter]||null;
+  return{W:'white',M:'metallic grey',B:'black',S:'stone grey',G:'grey'}[letter]||null;
+ }
+ if(letter==='W')return'white';
+ if(letter==='B')return'black';
+ if(letter==='G')return range==='1'?'charcoal grey':'grey';
+ if(letter==='M')return range==='2'?'metallic grey':null;
+ if(letter==='S')return range==='3'?'stone grey':null;
+ return null;
+}
+const titleCase=s=>s.replace(/\b\w/g,c=>c.toUpperCase());
+// Naam fakt category j hoy ("HOSPITALITY RANGE", "Data Sockets") to cat code
+// mathi sachi vastu banavo.
+function synthName(cat){
+ const m=cat.match(/^CB9\d{2}(\d{2})([A-Z])[A-Z](\d{2})$/);if(!m)return null;
+ const mod=+m[1],type=m[2],v=m[3];
+ const base={S:'Switch '+(+v)+'A',B:'Bell Push '+(+v)+'A',M:'Motor Starter '+(+v)+'A',
+  R:'Fan Regulator '+(v==='01'?'4-Step':v==='02'?'5-Step':''),
+  D:'Dimmer',C:'Socket '+(+v)+'A',T:v==='11'?'RJ11 Socket':v==='45'?'RJ45 Socket':'TV Socket',
+  L:'Foot Light',K:'Mini MCB '+(+v)+'A',F:'Cover Plate',G:'Grid Frame',W:'Metal Box',
+  P:'Plug Top '+(+v)+'A',
+  A:v==='00'?(mod===1?'Blank Plate':'Accessory'):v==='02'?'USB Charger 2A':
+    v==='06'?'Spike Guard':v==='18'?'USB Charger 18W':v==='30'?'USB Charger 30W':'Accessory',
+  H:v==='00'?'Spare Key':v==='10'?'DND-MMR Unit':'Key Tag '+(+v)+'A'}[type];
+ if(!base)return null;
+ return base.trim()+(mod?' '+mod+'M':'');
+}
+function cleanDisplayName(cat,name){
+ let n=' '+name.replace(/\s+/g,' ').trim()+' ';
+ // Cover plate category -> simple Cover Plate Only / Cover Plate + Grid
+ n=n.replace(/^ (?:entice )?(Glass|Wood) Plates? (?:with|without) grid frames? /i,(m,k)=>' '+titleCase(k)+' Cover Plate '+(/without/i.test(m)?'Only ':'+ Grid '));
+ n=n.replace(/^ Plastic Cover Plates with (?:Plastic|Bi-Material) grid frames /i,' Cover Plate + Grid ');
+ n=n.replace(/^ COVER PLATEs? (WITH|WITHOUT) GRID FRAMES?\s*-?\s*/i,(m,w)=>' Cover Plate '+(w.toUpperCase()==='WITHOUT'?'Only ':'+ Grid '));
+ n=n.replace(/^ Grid Frames \([^)]*\) /i,' Grid Frame ');
+ n=n.replace(/^ Plastic Grid frames /i,' Grid Frame ');
+ n=n.replace(/^ Customised GI metal Boxes suitable for (?:CRCA Galvanised Sheet )?/i,' ');
+ n=n.replace(/^ Hospitality range Surface Mounting Box/i,' Surface Mounting Box');
+ // Category prefix kadho (product naam pachhi aave che)
+ const CAT_PREFIX=[
+  /^ Fan REGULATORS & DIMMERS /i,/^ SWITCHES & BELL PUSH (?:WITH )?/i,
+  /^ SWITCHES - \d+ MODULE \(Mega Switches\) (?:WITH )?/i,
+  /^ SOFT FEEL SWITCHES - \d+ MODULE (?:WITH )?/i,/^ SWITCHES (?:WITH )?/i,
+  /^ POWER SOCKETS (?:WITH )?/i,/^ DATA SOCKETS /i,/^ HOSPITALITY RANGE /i,
+  /^ STANDALONE range /i,/^ MODULAR IR TOUCH SWITCHES - Suitable for entice plates /i,
+  /^ Introducing /i,/^ DY MCCB /i];
+ for(const r of CAT_PREFIX)n=n.replace(r,' ');
+ // DB category simple karo
+ n=n.replace(/^ SPN DISTRIBUTION BOARDS /i,' SPN Distribution Board ');
+ n=n.replace(/^ Single Phase Neutral \(SPN\) DBs /i,' SPN Distribution Board ');
+ n=n.replace(/^ VTPN DBs WITH MCCB INCOMER /i,' VTPN Distribution Board MCCB Incomer ');
+ n=n.replace(/^ Flexi\/ROW DBs /i,' Flexi/ROW Distribution Board ');
+ n=n.replace(/^ ENCLOSURES /i,' Enclosure ');
+ // Sachu simple naam
+ n=n.replace(/\bBlank off [Uu]nit\b/g,'Blank Plate').replace(/\bBlanking plates\b/g,'Blank Plate');
+ n=n.replace(/\bFan regulator\b/g,'Fan Regulator');
+ n=n.replace(/\b5 step fan regulator conforms to IS 11037: 2019 /i,'');
+ n=n.replace(/\bUSB charger conforms to IS 13252\(Part1\) /i,'');
+ n=n.replace(/\bSnow White Mountain Grey\b/gi,' ');
+ n=n.replace(/\bCover Plate\+Grid Frame\b/gi,'').replace(/\bwith Grid Frames\b/gi,'').replace(/\bBi-Material Grid Frame\b/gi,'').replace(/\bWHITE\b/g,'White');
+ n=n.replace(/\b(\d+) Module Cover Plate\b/gi,'$1 Module');
+ n=n.replace(/\b(\d+) Module Grid Frame\b/gi,'$1 Module');
+ // Dimension + pack qty kadho (97 X 90 X 14 10, 1M 20, Cover Plate 1/10)
+ n=n.replace(/\b\d+(?:\.\d+)? X \d+(?:\.\d+)? X \d+(?:\.\d+)?\b/gi,' ');
+ n=n.replace(/\s+\d+\/\d+\s*$/,' ');
+ n=n.replace(/(\d+M|\d+ Module|ISI|White|Grey|Gray|Black|Unit|Tag|Bell|Light|Top|Pin|Way|way|Horizontal|Square)\s+\d+\s*$/,'$1 ');
+ n=n.trim().replace(/\s{2,}/g,' ').replace(/\s+-\s*$/,'').replace(/^- /,'');
+ // Naam khali ke fakt number bache to cat code mathi banavo
+ if(!n||/^\d+$/.test(n))n=synthName(cat)||(/R\d{2}$/.test(cat)?'Fan Regulator':'Product');
+ // Range + module + colour khuta hoy to umero, jethi sacho product odakhaay
+ const cb=cat.match(/^CB9(\d)\d(\d{2})[A-Z][A-Z]\d{2}$/);
+ if(cb){
+  const range=RANGE_NAME[cb[1]],mod=+cb[2];
+  if(mod&&!new RegExp('\\b'+mod+'\\s*(M|Module)\\b','i').test(n)&&!/Surface Mounting|Metal Box/.test(n))n+=' '+mod+'M';
+  const colour=catColour(cat);
+  if(colour&&!new RegExp('\\b'+colour+'\\b','i').test(n)&&!COLOURS.some(c=>new RegExp('\\b'+c+'\\b','i').test(n)))n+=' - '+titleCase(colour);
+  if(range&&!new RegExp('\\b'+range+'\\b','i').test(n))n=range+' '+n;
+ }
+ return n.replace(/\s{2,}/g,' ').trim();
+}
 function displayProductName(product,nameArg){
  const cat=String((product&&product.cat_no)||product||'').toUpperCase();
  let name=String(nameArg!==undefined?nameArg:(product&&product.name)||'');
  const f=cat.match(/^CB91[12]\d{2}F([A-Z])11$/);
- if(!f)return name;
- const colour=F_COLOUR[f[1]];
- if(!colour||colour==='white')return name;
- const title=colour.replace(/\b\w/g,c=>c.toUpperCase());
- name=name.replace(/^COVER PLATEs WITH GRID FRAMES/i,'COVER PLATES WITHOUT GRID FRAMES');
- if(/\bWHITE\b/i.test(name)&&!new RegExp('\\b'+colour+'\\b','i').test(name))name=name.replace(/\bWHITE\b/gi,title);
- else if(/\bVIBRANT SHADES\b/i.test(name))name=name.replace(/\bVIBRANT SHADES\b/gi,title);
- else if(!new RegExp('\\b'+colour+'\\b','i').test(name))name=name+' - '+title;
- // Naam ma ghusi gayela bija colour shabdo kadho, fakt sacho colour rese
- for(const c of COLOURS)if(c!==colour&&!colour.includes(c))name=name.replace(new RegExp('\\b'+c+'\\b','gi'),' ');
- name=name.replace(new RegExp('\\b('+title+')(\\s+\\1)+\\b','gi'),'$1');
- return name.replace(/\s+-\s+(?=\d)/,' - ').replace(/\s{2,}/g,' ').replace(/\s+-\s*$/,'').trim();
+ if(f){
+  const colour=F_COLOUR[f[1]];
+  if(colour&&colour!=='white'){
+   const title=titleCase(colour);
+   name=name.replace(/^COVER PLATEs WITH GRID FRAMES/i,'COVER PLATES WITHOUT GRID FRAMES');
+   if(/\bWHITE\b/i.test(name)&&!new RegExp('\\b'+colour+'\\b','i').test(name))name=name.replace(/\bWHITE\b/gi,title);
+   else if(/\bVIBRANT SHADES\b/i.test(name))name=name.replace(/\bVIBRANT SHADES\b/gi,title);
+   else if(!new RegExp('\\b'+colour+'\\b','i').test(name))name=name+' - '+title;
+   for(const c of COLOURS)if(c!==colour&&!colour.includes(c))name=name.replace(new RegExp('\\b'+c+'\\b','gi'),' ');
+   name=name.replace(new RegExp('\\b('+title+')(\\s+\\1)+\\b','gi'),'$1');
+   name=name.replace(/\s+-\s+(?=\d)/,' - ').replace(/\s{2,}/g,' ').replace(/\s+-\s*$/,'').trim();
+  }
+ }
+ return cleanDisplayName(cat,name);
 }
 function displayProduct(p){return p?{...p,name:displayProductName(p)}:p}
 const RANGE_PREFIX={entice:['CB911','CB912','CB913','CB914','CB915','CB916','CB917','CB918'],englaze:['CB921','CB922','CB923','CB924','CB925','CB926','CB927','CB928'],engem:['CB931','CB932','CB933','CB934','CB935','CB936'],encurve:['CB951','CB952','CB953','CB954','CB955']};
